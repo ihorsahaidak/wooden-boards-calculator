@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f4f4;
+        }
+        .board-input-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 40px;
+            gap: 10px;
+        }
+        @media (max-width: 640px) {
+            .board-input-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="calculator-container bg-white p-6 md:p-10 rounded-xl shadow-lg w-full max-w-2xl">
+        <h1 class="text-3xl font-bold text-center mb-6 text-gray-800">Калькулятор об'єму дерев'яних досок</h1>
+
+        <button id="add-thickness-group-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 transition duration-300 ease-in-out mb-6">
+            Додати групу
+        </button>
+        
+        <div id="board-inputs" class="space-y-6">
+        </div>
+
+        <hr class="my-6 border-gray-300">
+
+        <div class="results text-center">
+            <h2 class="text-2xl font-bold mb-4 text-gray-800">Загальний підсумок</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="bg-gray-100 p-4 rounded-lg">
+                    <p class="text-lg font-semibold text-gray-600">Загальний об'єм:</p>
+                    <p id="total-volume" class="text-2xl font-bold text-gray-900">0 м³</p>
+                </div>
+                <div class="bg-gray-100 p-4 rounded-lg">
+                    <p class="text-lg font-semibold text-gray-600">Загальна вартість:</p>
+                    <p id="total-cost" class="text-2xl font-bold text-green-600">0 грн</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const boardInputsContainer = document.getElementById('board-inputs');
+            const addThicknessGroupBtn = document.getElementById('add-thickness-group-btn');
+            const totalVolumeElement = document.getElementById('total-volume');
+            const totalCostElement = document.getElementById('total-cost');
+            
+            let state = {
+                groups: []
+            };
+
+            const calculateTotals = () => {
+                let totalVolume = 0;
+                let totalCost = 0;
+
+                state.groups.forEach(group => {
+                    let groupVolume = 0;
+                    group.boards.forEach(board => {
+                        const boardVolume = (group.length * (board.width / 100) * (group.thickness / 100)); 
+                        groupVolume += boardVolume;
+                    });
+                    
+                    const groupCost = groupVolume * group.price;
+
+                    group.volume = groupVolume;
+                    group.cost = groupCost;
+
+                    totalVolume += groupVolume;
+                    totalCost += groupCost;
+                });
+
+                totalVolumeElement.textContent = `${totalVolume.toFixed(3)} м³`;
+                totalCostElement.textContent = `${totalCost.toFixed(2)} грн`;
+            };
+
+            const renderBoardRow = (board, groupIndex, boardIndex) => {
+                const newRow = document.createElement('div');
+                newRow.classList.add('board-input-row', 'items-center', 'mb-2');
+                newRow.innerHTML = `
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="8" width="18" height="8" rx="2"></rect>
+                            </svg>
+                        </span>
+                        <input type="number" 
+                               class="width w-full pl-10 pr-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                               placeholder="Ширина (см)" 
+                               value="${board.width}" 
+                               data-group-index="${groupIndex}"
+                               data-board-index="${boardIndex}"
+                               step="0.1">
+                    </div>
+                    <button class="remove-board-btn text-red-500 hover:text-red-700 font-bold ml-2 text-xl px-2 py-1 rounded-md" 
+                            data-group-index="${groupIndex}"
+                            data-board-index="${boardIndex}">x</button>
+                `;
+                return newRow;
+            };
+
+            const renderGroup = (group, index) => {
+                const groupElement = document.createElement('div');
+                groupElement.classList.add('thickness-group', 'bg-gray-50', 'p-4', 'rounded-lg', 'shadow-sm', 'mb-4');
+                groupElement.innerHTML = `
+                    <div class="flex flex-col sm:flex-row justify-between items-center mb-4 pb-2 border-b border-gray-200 gap-2">
+                        <div class="flex flex-col sm:flex-row items-center gap-2 flex-wrap w-full sm:w-auto">
+                            <div class="flex items-center gap-1 w-full sm:w-auto">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M22 19L11 8 5 14 2 11"></path><path d="M16 11V3l-3 3-3-3-3 3-3-3v8"></path>
+                                </svg>
+                                <span class="text-gray-700 font-bold whitespace-nowrap">Товщина:</span>
+                                <input type="number" class="group-thickness px-3 py-2 border rounded-lg w-full sm:w-24 text-center focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="см" value="${group.thickness}" data-group-index="${index}" step="0.1">
+                                <span class="text-gray-600 font-semibold">см</span>
+                            </div>
+                            <div class="flex items-center gap-1 w-full sm:w-auto">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s4-8 10-8 10 8 10 8-4 8-10 8-10-8-10-8z"></path><circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <span class="text-gray-700 font-bold whitespace-nowrap">Довжина:</span>
+                                <input type="number" class="group-length px-3 py-2 border rounded-lg w-full sm:w-24 text-center focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="м" value="${group.length}" data-group-index="${index}" step="0.1">
+                                <span class="text-gray-600 font-semibold">м</span>
+                            </div>
+                            <div class="flex items-center gap-1 w-full sm:w-auto">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                                </svg>
+                                <span class="text-gray-700 font-bold whitespace-nowrap">Ціна:</span>
+                                <input type="number" class="group-price px-3 py-2 border rounded-lg w-full sm:w-32 text-right focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="грн" value="${group.price}" data-group-index="${index}" step="0.01">
+                                <span class="text-gray-600 font-semibold whitespace-nowrap">грн/м³</span>
+                            </div>
+                        </div>
+                        <button class="remove-group-btn text-red-500 hover:text-red-700 font-bold text-xl px-2 py-1 rounded-md" data-group-index="${index}">x</button>
+                    </div>
+
+                    <div class="space-y-2 board-rows-container">
+                    </div>
+
+                    <button class="add-board-to-group-btn mt-4 w-full bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition duration-300 ease-in-out" data-group-index="${index}">
+                        Додати доску
+                    </button>
+
+                    <div class="mt-4 text-sm font-semibold text-gray-600 border-t pt-2">
+                        <p>Підсумок для групи: <span class="group-volume text-gray-900">${group.volume.toFixed(3)} м³</span> | <span class="group-cost text-green-600">${group.cost.toFixed(2)} грн</span></p>
+                    </div>
+                `;
+                const boardRowsContainer = groupElement.querySelector('.board-rows-container');
+                group.boards.forEach((board, boardIndex) => {
+                    boardRowsContainer.appendChild(renderBoardRow(board, index, boardIndex));
+                });
+                return groupElement;
+            };
+
+            const renderUI = () => {
+                boardInputsContainer.innerHTML = '';
+                state.groups.forEach((group, index) => {
+                    boardInputsContainer.appendChild(renderGroup(group, index));
+                });
+                calculateTotals();
+            };
+
+            addThicknessGroupBtn.addEventListener('click', () => {
+                state.groups.push({
+                    thickness: 2.5,
+                    length: 3.0,
+                    price: 0,
+                    volume: 0,
+                    cost: 0,
+                    boards: [{ width: 0 }]
+                });
+                renderUI();
+            });
+
+            boardInputsContainer.addEventListener('input', (event) => {
+                const target = event.target;
+                const groupIndex = parseInt(target.dataset.groupIndex);
+                const boardIndex = parseInt(target.dataset.boardIndex);
+                const value = parseFloat(target.value) || 0;
+
+                if (target.classList.contains('group-thickness')) {
+                    state.groups[groupIndex].thickness = value;
+                } else if (target.classList.contains('group-length')) {
+                    state.groups[groupIndex].length = value;
+                } else if (target.classList.contains('group-price')) {
+                    state.groups[groupIndex].price = value;
+                } else if (target.classList.contains('width')) {
+                    state.groups[groupIndex].boards[boardIndex].width = value;
+                }
+
+                renderUI();
+            });
+
+            boardInputsContainer.addEventListener('click', (event) => {
+                const target = event.target;
+                const groupIndex = parseInt(target.dataset.groupIndex);
+                const boardIndex = parseInt(target.dataset.boardIndex);
+                
+                if (target.classList.contains('add-board-to-group-btn')) {
+                    state.groups[groupIndex].boards.push({ width: 0 });
+                } else if (target.classList.contains('remove-board-btn')) {
+                    state.groups[groupIndex].boards.splice(boardIndex, 1);
+                } else if (target.classList.contains('remove-group-btn')) {
+                    state.groups.splice(groupIndex, 1);
+                }
+                renderUI();
+            });
+
+            addThicknessGroupBtn.click();
+        });
+    </script>
+</body>
+</html>
